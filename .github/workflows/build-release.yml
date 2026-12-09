@@ -1,0 +1,96 @@
+name: Build & Release sppkg
+
+# - Push / Pull Request auf master: Build-Check, .sppkg als Workflow-Artefakt
+# - Tag "vX.Y.Z" pushen: Version aus dem Tag uebernehmen, bauen und
+#   ein GitHub Release mit der fertigen .sppkg anlegen
+# - Manuell startbar ueber "Run workflow"
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      file: ${{ steps.package.outputs.file }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Version bestimmen
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag '$GITHUB_REF_NAME' hat nicht das Format vX.Y.Z"
+              exit 1
+            fi
+            # package.json + package-solution.json auf die Tag-Version setzen
+            npm version "$VERSION" --no-git-tag-version --allow-same-version
+            node ./tools/bump-version.js sync
+          else
+            VERSION="$(node -p "require('./package.json').version")"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Abhaengigkeiten installieren
+        run: npm ci --no-audit --no-fund
+
+      - name: Bauen und paketieren
+        run: npm run build
+
+      - name: Paket umbenennen
+        id: package
+        run: |
+          FILE="table-of-contents-${{ steps.version.outputs.version }}.sppkg"
+          cp package/table-of-contents.sppkg "$FILE"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          ls -l "$FILE"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sppkg
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sppkg
+
+      - name: GitHub Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          FILE: ${{ needs.build.outputs.file }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$FILE" -R "$GITHUB_REPOSITORY" \
+              --title "Table of Contents $TAG" --generate-notes
+          fi
