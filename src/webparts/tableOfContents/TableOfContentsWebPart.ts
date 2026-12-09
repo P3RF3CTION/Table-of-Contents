@@ -1,11 +1,13 @@
 import * as React from 'react';
-import * as ReactDom from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
 import { Version, DisplayMode } from '@microsoft/sp-core-library';
 import {
   BaseClientSideWebPart
 } from '@microsoft/sp-webpart-base';
 import {
   IPropertyPaneConfiguration,
+  IPropertyPaneField,
+  IPropertyPaneCheckboxProps,
   PropertyPaneCheckbox,
   PropertyPaneToggle,
   PropertyPaneTextField,
@@ -48,6 +50,7 @@ export default class TableOfContentsWebPart extends BaseClientSideWebPart<ITable
 
   private _themeProvider!: ThemeProvider;
   private _themeVariant: IReadonlyTheme | undefined;
+  private _root: Root | undefined;
 
   protected onInit(): Promise<void> {
     // Consume the ThemeProvider service
@@ -119,7 +122,11 @@ export default class TableOfContentsWebPart extends BaseClientSideWebPart<ITable
       }
     );
 
-    ReactDom.render(element, this.domElement);
+    if (!this._root) {
+      this._root = createRoot(this.domElement);
+    }
+
+    this._root.render(element);
   }
 
   /**
@@ -130,7 +137,8 @@ export default class TableOfContentsWebPart extends BaseClientSideWebPart<ITable
   }*/
 
   protected onDispose(): void {
-    ReactDom.unmountComponentAtNode(this.domElement);
+    this._root?.unmount();
+    this._root = undefined;
   }
 
   protected get dataVersion(): Version {
@@ -139,7 +147,7 @@ export default class TableOfContentsWebPart extends BaseClientSideWebPart<ITable
 
   protected getPropertyPaneConfiguration(): IPropertyPaneConfiguration {
     // let showHeading4: any;
-    let showPreviousPageLinkTitle: any;
+    let showPreviousPageLinkTitle: IPropertyPaneField<IPropertyPaneCheckboxProps>;
 
     // if (this.properties.searchMarkdown) {
     //   showHeading4 = PropertyPaneCheckbox('showHeading4', {
