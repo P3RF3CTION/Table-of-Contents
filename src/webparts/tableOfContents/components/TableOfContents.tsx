@@ -26,6 +26,8 @@ interface Link {
 export default class TableOfContents extends React.Component<ITableOfContentsProps, ITableOfContentsState> {
   private static timeout = 500;
 
+  private refreshTimer: number | undefined;
+
   private static h1Tag = "h1";
   private static h2Tag = "h2";
   private static h3Tag = "h3";
@@ -211,7 +213,8 @@ export default class TableOfContents extends React.Component<ITableOfContentsPro
         // This converts the collapsible section title input to an H1 tag.
         if (currentElement.tagName === "TEXTAREA" && this.isCollapsibleHeader(currentElement)) {
           const temp = document.createElement('h1');
-          temp.innerHTML = currentElement.innerHTML;
+          // textContent statt innerHTML: kein HTML-Parsing, aktueller Eingabewert
+          temp.textContent = (currentElement as HTMLTextAreaElement).value;
           htmlElements.push(temp);
         } else {
           htmlElements.push(currentElement);
@@ -417,10 +420,22 @@ export default class TableOfContents extends React.Component<ITableOfContentsPro
    * Once valid ids got assigned to headers by SharePoint code, the component will get valid ids for headers. This way a link from ToC can be copied by a user and it will be a valid link to a header.
    */
   public componentDidMount(): void {
-    // this.interval = setInterval(() => {
-    setInterval(() => {
-      this.setState({});
+    this.refreshTimer = window.setInterval(() => {
+      // im Hintergrund-Tab nicht neu berechnen
+      if (!document.hidden) {
+        this.setState({});
+      }
     }, TableOfContents.timeout);
+  }
+
+  /**
+   * Stop the refresh timer, otherwise it keeps running after SharePoint's page navigation.
+   */
+  public componentWillUnmount(): void {
+    if (this.refreshTimer !== undefined) {
+      window.clearInterval(this.refreshTimer);
+      this.refreshTimer = undefined;
+    }
   }
 
   /**
@@ -436,7 +451,7 @@ export default class TableOfContents extends React.Component<ITableOfContentsPro
    */
   private renderBackToPreviousLink = (listStyle: string): JSX.Element => {
     return (
-      <div className={styles.backItem} ><ul style={{ listStyleType: listStyle }}><li><a href="#" onClick={() => this.backToPreviousPage()}>{this.props.previousPageText ? this.props.previousPageText : strings.previousPageDefaultValue}</a></li></ul></div>
+      <div className={styles.backItem} ><ul style={{ listStyleType: listStyle }}><li><a href="#" onClick={(event) => { event.preventDefault(); this.backToPreviousPage(); }}>{this.props.previousPageText ? this.props.previousPageText : strings.previousPageDefaultValue}</a></li></ul></div>
     );
   }
 
@@ -460,7 +475,6 @@ export default class TableOfContents extends React.Component<ITableOfContentsPro
             grandParent.style.top = "0px";
             greatGrandParent.style.height = "100%";
           }
-          console.log("Edit Mode");
         }
         else {
           HTMLElementSticky.style.position = "sticky";
@@ -468,7 +482,6 @@ export default class TableOfContents extends React.Component<ITableOfContentsPro
           if (parent) {
             parent.style.height = "100%";
           }
-          console.log("Normal Mode");
         }
       }
       else {
