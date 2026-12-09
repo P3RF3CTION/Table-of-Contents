@@ -27,7 +27,7 @@ When using the Markdown webpart within a Collapsible section, the headings do no
 
 ## Minimal Path to Awesome
 ### Pre-built package
-You can grab the pre-built package ready for deployment from [./package/table-of-contents.sppkg](https://github.com/RedEchidnaUK/Table-of-Contents/blob/master/package/table-of-contents.sppkg).
+You can grab the pre-built package ready for deployment from the [Releases page](https://github.com/P3RF3CTION/Table-of-Contents/releases/latest).
 
 Here's how to deploy the web part to the site collection's app catalog:
 ![deploying to site app catalog](./assets/table-of-contents-deploy-to-site-app-catalog.gif)
