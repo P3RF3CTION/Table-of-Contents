@@ -357,7 +357,7 @@ export default class TableOfContents extends React.Component<ITableOfContentsPro
   /**
    * Returns a click handler that scrolls a page to the specified element.
    */
-  private scrollToHeader = (target: HTMLElement) => {
+  private scrollToHeader = (target: HTMLElement): ((event: React.SyntheticEvent) => void) => {
     return (event: React.SyntheticEvent): void => {
       //decrement the history count to allow the return to previous page to work correctly
       const temp = this.state.historyCount - 1;
